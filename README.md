@@ -29,7 +29,7 @@ Each build article ends with a git tag. Check out the tag to get exactly the cod
 ```bash
 git clone https://github.com/JavaToAILab/incident-pilot.git
 cd incident-pilot
-git checkout article-07
+git checkout article-08
 ```
 
 | Tag | Article | What it adds |
@@ -38,6 +38,7 @@ git checkout article-07
 | [`article-05`](https://github.com/JavaToAILab/incident-pilot/tree/article-05) | [Tokens and Context Windows as Capacity Planning](https://medium.com/@abhinav.neo/tokens-and-context-windows-as-capacity-planning-1626d8652014) | `context-budget`: real token counting, a context budget, and log selection that fits an incident into the window; `llm-client` now sets the context window explicitly |
 | [`article-06`](https://github.com/JavaToAILab/incident-pilot/tree/article-06) | [Prompts Are API Contracts](https://medium.com/@abhinav.neo/prompts-are-api-contracts-2af2b2e8a944) | `prompt-contracts`: versioned, immutable prompt files with declared inputs, a lock file, and a prompt ref logged with every model call |
 | [`article-07`](https://github.com/JavaToAILab/incident-pilot/tree/article-07) | [Structured Output With Java Records](https://medium.com/@abhinav.neo/structured-output-with-java-records-36e4d02a2c51) | `structured-output`: the model's reply parsed into an `IncidentSummary` record, checked against the logs it came from, repaired once or rejected |
+| [`article-08`](https://github.com/JavaToAILab/incident-pilot/tree/article-08) | Spring AI vs LangChain4j: Choosing IncidentPilot's Framework | No new module. [`spikes/`](spikes): the same call built with both frameworks, with tests that record what each sends to Ollama; [ADR 0001](docs/adr/0001-ai-framework.md): Spring AI, at the edges only |
 | `article-09` | Real Time: Streaming Alerts In and Answers Out | Kafka ingestion and server-sent events |
 | … | | The rest of the roadmap: RAG over runbooks, tools, MCP, agents, evals, observability |
 
@@ -51,6 +52,10 @@ Future tags are planned, not yet published. This table is updated as each articl
 | `context-budget` | Article 5 | Token counting (heuristic and a real BPE tokenizer), a context budget, and an incident context builder that collapses repeated log messages and keeps errors and their causes first |
 | `prompt-contracts` | Article 6 | Prompt templates as versioned contracts: declared variables checked at load and render time, released versions locked by SHA-256, and a ref such as `incident-summary@v2#edd77dee` on every request |
 | `structured-output` | Article 7 | A JSON contract generated from a Java record (schema out, strict parser in), checks against the input (quoted evidence must really be in the logs), one repair call, and a sealed outcome type: accepted, rejected or unavailable |
+
+## Decisions
+
+Architecture decisions are recorded in [`docs/adr`](docs/adr). [ADR 0001](docs/adr/0001-ai-framework.md) chooses Spring AI for transport and integrations, while IncidentPilot keeps its own prompt and output contracts.
 
 ## Changing a prompt
 
