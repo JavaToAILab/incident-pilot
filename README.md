@@ -29,7 +29,7 @@ Each build article ends with a git tag. Check out the tag to get exactly the cod
 ```bash
 git clone https://github.com/JavaToAILab/incident-pilot.git
 cd incident-pilot
-git checkout article-08
+git checkout article-09
 ```
 
 | Tag | Article | What it adds |
@@ -39,7 +39,7 @@ git checkout article-08
 | [`article-06`](https://github.com/JavaToAILab/incident-pilot/tree/article-06) | [Prompts Are API Contracts](https://medium.com/@abhinav.neo/prompts-are-api-contracts-2af2b2e8a944) | `prompt-contracts`: versioned, immutable prompt files with declared inputs, a lock file, and a prompt ref logged with every model call |
 | [`article-07`](https://github.com/JavaToAILab/incident-pilot/tree/article-07) | [Structured Output With Java Records](https://medium.com/@abhinav.neo/structured-output-with-java-records-36e4d02a2c51) | `structured-output`: the model's reply parsed into an `IncidentSummary` record, checked against the logs it came from, repaired once or rejected |
 | [`article-08`](https://github.com/JavaToAILab/incident-pilot/tree/article-08) | [Spring AI vs LangChain4j: Choosing IncidentPilot's Framework](https://medium.com/@abhinav.neo/spring-ai-vs-langchain4j-choosing-incidentpilots-framework-c477c928609d) | No new module. [`spikes/`](spikes): the same call built with both frameworks, with tests that record what each sends to Ollama; [ADR 0001](docs/adr/0001-ai-framework.md): Spring AI, at the edges only |
-| `article-09` | Real Time: Streaming Alerts In and Answers Out | Kafka ingestion and server-sent events |
+| [`article-09`](https://github.com/JavaToAILab/incident-pilot/tree/article-09) | Real Time: Streaming Alerts In and Answers Out | `app`: the first runnable IncidentPilot. Alerts and logs in from Kafka, repeated alerts folded into one incident, a bounded pool of model calls, and summaries out to a live dashboard over server-sent events |
 | … | | The rest of the roadmap: RAG over runbooks, tools, MCP, agents, evals, observability |
 
 Future tags are planned, not yet published. This table is updated as each article goes live.
@@ -52,6 +52,7 @@ Future tags are planned, not yet published. This table is updated as each articl
 | `context-budget` | Article 5 | Token counting (heuristic and a real BPE tokenizer), a context budget, and an incident context builder that collapses repeated log messages and keeps errors and their causes first |
 | `prompt-contracts` | Article 6 | Prompt templates as versioned contracts: declared variables checked at load and render time, released versions locked by SHA-256, and a ref such as `incident-summary@v2#edd77dee` on every request |
 | `structured-output` | Article 7 | A JSON contract generated from a Java record (schema out, strict parser in), checks against the input (quoted evidence must really be in the logs), one repair call, and a sealed outcome type: accepted, rejected or unavailable |
+| `app` | Article 9 | The Spring Boot application. Kafka listeners that never wait for the model, a per-service window of recent log lines, alert coalescing, a model-call bulkhead, the Spring AI adapter behind `LlmClient` (ADR 0001), and `GET /incidents/stream` for server-sent events |
 
 ## Decisions
 
@@ -84,5 +85,33 @@ mvn -q -pl structured-output exec:java -Dexec.args="--live 20 0.7"   # 20 real c
 ```
 
 Configuration is through environment variables (`LLM_BASE_URL`, `LLM_MODEL`, `LLM_CONTEXT_WINDOW`, timeouts, retry attempts); see `LlmConfig`.
+
+### The application (Article 9)
+
+It needs a Kafka broker on `localhost:9092`. Either start one with Docker, or run one inside a JVM:
+
+```bash
+docker compose up -d                       # Kafka 4.4 in KRaft mode
+# or, without Docker:
+mvn -q -pl app exec:java -Dexec.mainClass=io.github.javatoailab.incidentpilot.app.LocalKafka
+
+mvn -q -pl app spring-boot:run             # then open http://localhost:8080
+```
+
+Alerts go to `incident.alerts` as JSON, keyed by service; log lines go to `incident.logs` as plain text, keyed by service:
+
+```json
+{"service":"payment-service","title":"p99 latency above 2s for 5 minutes","description":"p99 2.8s","fired_at":"2026-11-03T02:13:00Z"}
+```
+
+To see it under load without setting anything up, the storm report starts its own broker and the application, sends three services' logs and 24 alerts in 12 seconds, and measures what the dashboard would show, with alert coalescing on and then off:
+
+```bash
+mvn -q -pl app exec:java                                   # against your local Ollama
+mvn -q -pl app exec:java -Dexec.args="--fake 8"            # a fake model that takes 8 s per call
+mvn -q -pl app exec:java -Dexec.args="--only on --hold"    # keep it running and watch http://localhost:8080
+```
+
+Settings are under `incident-pilot.*` in `app/src/main/resources/application.yml`; model transport is configured through Spring AI (`spring.ai.ollama.*`, `spring.ai.retry.*`).
 
 Part of [JavaToAILab](https://github.com/JavaToAILab). Questions, corrections and "you got this wrong" are welcome as issues.

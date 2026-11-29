@@ -43,7 +43,7 @@ It loses on the roadmap, not on this call. The next articles are a Spring Boot a
 
 ## Consequences
 
-- One pinned dependency (`jackson-annotations` 2.21) while IncidentPilot's own modules stay on Jackson 2.
+- One pinned dependency (`jackson-annotations` 2.21) while IncidentPilot's own modules stay on Jackson 2. *Update, Article 9:* the modules moved to Jackson 2.21 and JUnit 6, the versions Spring Boot 4.2 manages, so the application needs no pin.
 - Neither framework's defaults are trusted: the spikes' characterization tests stay in the repo, and a framework upgrade that changes what goes on the wire fails a test.
 - The adapter must not let format instructions into the user message (Article 6's rule), and must not log parse failures with the reply text in them.
 

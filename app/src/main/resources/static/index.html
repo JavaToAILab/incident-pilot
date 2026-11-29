@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>IncidentPilot</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#101a2b; --card:#16233a; --line:#2a3b5c; --text:#e6edf7; --muted:#8fa3c0; --accent:#f5a623;
+          --ok:#4cc38a; --warn:#f5a623; --bad:#ef6b6b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; }
+  header { display:flex; align-items:baseline; gap:16px; padding:18px 28px; border-bottom:1px solid var(--line); }
+  header h1 { margin:0; font:600 20px Georgia, serif; }
+  header .conn { color:var(--muted); font:13px Consolas, monospace; }
+  header .conn.live::before { content:"● "; color:var(--ok); }
+  main { padding:20px 28px; display:grid; gap:14px; grid-template-columns:repeat(auto-fill, minmax(420px, 1fr)); }
+  .card { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--muted); border-radius:6px; padding:14px 16px; }
+  .card.SUMMARIZED { border-left-color:var(--ok); }
+  .card.SUMMARIZING, .card.QUEUED, .card.SETTLING { border-left-color:var(--accent); }
+  .card.REJECTED, .card.UNAVAILABLE, .card.SKIPPED { border-left-color:var(--bad); }
+  .top { display:flex; justify-content:space-between; gap:8px; font:13px Consolas, monospace; color:var(--muted); }
+  .status { color:var(--text); }
+  h2 { margin:6px 0 2px; font-size:16px; }
+  .meta { color:var(--muted); font-size:13px; }
+  .sev { display:inline-block; padding:1px 7px; border-radius:3px; background:var(--accent); color:#101a2b; font:600 12px Consolas, monospace; }
+  .summary { margin:10px 0 6px; }
+  ul { margin:6px 0 0; padding-left:18px; }
+  li { font:12px Consolas, monospace; color:var(--muted); word-break:break-all; }
+  .empty { color:var(--muted); padding:40px 28px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>IncidentPilot</h1>
+  <span id="conn" class="conn">connecting…</span>
+</header>
+<main id="incidents"></main>
+<p id="empty" class="empty">No incidents yet. Alerts appear here as they arrive on Kafka.</p>
+<script>
+  const incidents = new Map();
+  const main = document.getElementById('incidents');
+  const conn = document.getElementById('conn');
+
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  function render() {
+    document.getElementById('empty').style.display = incidents.size ? 'none' : 'block';
+    main.replaceChildren(...[...incidents.values()].sort((a, b) => b.id.localeCompare(a.id)).map(card));
+  }
+
+  // Built with textContent only: everything shown can contain text copied from logs.
+  function card(i) {
+    const c = el('div', 'card ' + i.status);
+    const top = el('div', 'top');
+    top.append(el('span', null, i.id + ' · ' + i.service), el('span', 'status', i.status.toLowerCase()));
+    c.append(top, el('h2', null, i.title));
+    const bits = [i.alertCount + (i.alertCount === 1 ? ' alert' : ' alerts')];
+    if (i.logLines != null) bits.push(i.logLines + ' log lines');
+    if (i.finishedMillis != null) bits.push('answered in ' + (i.finishedMillis / 1000).toFixed(1) + ' s');
+    if (i.modelCalls != null) bits.push(i.modelCalls + (i.modelCalls === 1 ? ' model call' : ' model calls'));
+    c.append(el('div', 'meta', bits.join(' · ')));
+    const s = i.summary;
+    if (s) {
+      const p = el('p', 'summary');
+      p.append(el('span', 'sev', s.severity), ' ', s.summary);
+      c.append(p, el('div', 'meta', 'suspected: ' + s.suspectedComponent + ' · confidence: ' + s.confidence));
+      if (s.evidence && s.evidence.length) { const ul = el('ul'); s.evidence.forEach(e => ul.append(el('li', null, e))); c.append(ul); }
+    } else if (i.reason || (i.problems && i.problems.length && i.status === 'REJECTED')) {
+      c.append(el('p', 'meta', i.reason || ('rejected: ' + i.problems.join('; '))));
+    }
+    return c;
+  }
+
+  const source = new EventSource('/incidents/stream');
+  source.onopen = () => { conn.textContent = 'live'; conn.classList.add('live'); };
+  source.onerror = () => { conn.textContent = 'reconnecting…'; conn.classList.remove('live'); };
+  source.addEventListener('snapshot', e => { incidents.clear(); JSON.parse(e.data).forEach(i => incidents.set(i.id, i)); render(); });
+  ['incident.opened', 'incident.updated', 'summary.queued', 'summary.started', 'summary.accepted',
+   'summary.rejected', 'summary.unavailable', 'summary.skipped'].forEach(type =>
+    source.addEventListener(type, e => { const i = JSON.parse(e.data); incidents.set(i.id, i); render(); }));
+</script>
+</body>
+</html>
