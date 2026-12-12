@@ -18,6 +18,8 @@ spring:
       base-url: ${LLM_BASE_URL:http://localhost:11434}
       chat:
         model: ${LLM_MODEL:llama3.2}
+      embedding:
+        model: ${EMBEDDING_MODEL:nomic-embed-text}
     # Despite its name, Spring AI 2.1 passes max-attempts to Spring Framework as the number of RETRIES:
     # 1 here means one call plus one retry. The default, 10, means up to 11 calls, waiting 2s, 10s, 50s,
     # then 3 minutes between each; about 22 minutes in all. A summary that late is no use in an incident.
@@ -53,6 +55,15 @@ incident-pilot:
   model:
     context-window: 8192
     reserved-for-output: 1024
+  runbooks:
+    enabled: true
+    mode: hybrid
+    index-file: ${java.io.tmpdir}/incident-pilot/runbooks.index
+    # nomic-embed-text was trained with these prefixes. They are part of the index's "collation":
+    # change them and the saved index is rebuilt.
+    document-prefix: "search_document: "
+    query-prefix: "search_query: "
+    batch-size: 16
 
 logging:
   level:

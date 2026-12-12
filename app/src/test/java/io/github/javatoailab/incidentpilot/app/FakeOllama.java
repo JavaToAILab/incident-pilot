@@ -27,6 +27,7 @@ final class FakeOllama implements AutoCloseable {
 
     private final HttpServer server;
     private final List<String> requests = new ArrayList<>();
+    private final List<String> embedRequests = new ArrayList<>();
     private final AtomicInteger calls = new AtomicInteger();
     private volatile Duration latency = Duration.ZERO;
     private volatile int status = 200;
@@ -59,7 +60,55 @@ final class FakeOllama implements AutoCloseable {
                 out.write(bytes);
             }
         });
+        server.createContext("/api/embed", exchange -> {
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            synchronized (embedRequests) {
+                embedRequests.add(body);
+            }
+            JsonNode request = JSON.readTree(body);
+            ObjectNode response = JSON.createObjectNode();
+            response.put("model", request.path("model").asText());
+            var embeddings = response.putArray("embeddings");
+            JsonNode input = request.path("input");
+            for (JsonNode text : input.isArray() ? input : JSON.createArrayNode().add(input)) {
+                var vector = embeddings.addArray();
+                for (float f : hashVector(text.asText())) {
+                    vector.add(f);
+                }
+            }
+            byte[] bytes = JSON.writeValueAsBytes(response);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(bytes);
+            }
+        });
         server.start();
+    }
+
+    /** Word-hash vectors: similar wording, similar vectors. Enough to test plumbing, nothing about meaning. */
+    static float[] hashVector(String text) {
+        float[] v = new float[64];
+        for (String word : text.toLowerCase(java.util.Locale.ROOT).split("[^a-z0-9]+")) {
+            if (word.length() > 1) {
+                v[Math.floorMod(word.hashCode(), v.length)] += 1;
+            }
+        }
+        v[0] += 0.01f;
+        return v;
+    }
+
+    /** Every /api/embed request body received, oldest first. */
+    List<JsonNode> embedRequests() {
+        synchronized (embedRequests) {
+            return embedRequests.stream().map(b -> {
+                try {
+                    return JSON.readTree(b);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }).toList();
+        }
     }
 
     String baseUrl() {

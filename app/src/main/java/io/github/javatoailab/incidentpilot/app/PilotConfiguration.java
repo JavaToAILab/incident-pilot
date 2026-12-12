@@ -8,7 +8,12 @@ import io.github.javatoailab.incidentpilot.prompt.IncidentSummaryPrompt;
 import io.github.javatoailab.incidentpilot.prompt.PromptRegistry;
 import io.github.javatoailab.incidentpilot.structured.IncidentSummarizer;
 import org.apache.kafka.clients.admin.NewTopic;
+import io.github.javatoailab.incidentpilot.runbooks.Embedder;
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.ApplicationListener;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.TopicBuilder;
@@ -18,6 +23,7 @@ import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.util.backoff.FixedBackOff;
 
+import java.nio.file.Path;
 import java.time.Clock;
 
 /**
@@ -62,6 +68,31 @@ public class PilotConfiguration {
     IncidentSummarizer incidentSummarizer(LlmClient llm, PromptRegistry registry, IncidentSummaryPrompt prompt,
                                           PilotProperties properties) {
         return new IncidentSummarizer(llm, registry, prompt, properties.summaries().sendSchema());
+    }
+
+    // ------------------------------------------------------------------ runbooks (Article 11)
+
+    @Bean
+    Embedder runbookEmbedder(EmbeddingModel embeddingModel, PilotProperties properties,
+                             @Value("${spring.ai.ollama.embedding.model}") String model) {
+        PilotProperties.Runbooks r = properties.runbooks();
+        return new SpringAiEmbedder(embeddingModel, model, r.documentPrefix(), r.queryPrefix(), r.batchSize());
+    }
+
+    @Bean
+    RunbookSearch runbookSearch(Embedder runbookEmbedder, PilotProperties properties) {
+        PilotProperties.Runbooks r = properties.runbooks();
+        return new RunbookSearch(runbookEmbedder, r.indexFile().isBlank() ? null : Path.of(r.indexFile()), r.mode());
+    }
+
+    /** Builds the index after startup, on its own thread: the application serves alerts meanwhile. */
+    @Bean
+    ApplicationListener<ApplicationReadyEvent> buildRunbookIndex(RunbookSearch search, PilotProperties properties) {
+        return event -> {
+            if (properties.runbooks().enabled()) {
+                Thread.ofPlatform().name("runbook-index").daemon().start(search::build);
+            }
+        };
     }
 
     // ------------------------------------------------------------------ Kafka

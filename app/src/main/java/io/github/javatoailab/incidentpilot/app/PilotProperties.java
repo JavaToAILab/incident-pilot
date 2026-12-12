@@ -16,7 +16,8 @@ public record PilotProperties(
         @DefaultValue Logs logs,
         @DefaultValue Coalesce coalesce,
         @DefaultValue Summaries summaries,
-        @DefaultValue Model model) {
+        @DefaultValue Model model,
+        @DefaultValue Runbooks runbooks) {
 
     /** Kafka topics. Both are keyed by service name, so one service's messages stay in order. */
     public record Topics(
@@ -72,5 +73,22 @@ public record PilotProperties(
     public record Model(
             @DefaultValue("8192") int contextWindow,
             @DefaultValue("1024") int reservedForOutput) {
+    }
+
+    /**
+     * The runbook index (Article 11). The embedding model itself is Spring AI configuration
+     * ({@code spring.ai.ollama.embedding.model}); the prefixes are part of how that model is used.
+     *
+     * @param indexFile      where the built index is saved and reused from, if its manifest still matches
+     * @param documentPrefix put in front of every chunk; nomic-embed-text expects {@code search_document: }
+     * @param queryPrefix    put in front of every query; nomic-embed-text expects {@code search_query: }
+     */
+    public record Runbooks(
+            @DefaultValue("true") boolean enabled,
+            @DefaultValue("HYBRID") RunbookSearch.Mode mode,
+            @DefaultValue("${java.io.tmpdir}/incident-pilot/runbooks.index") String indexFile,
+            @DefaultValue("search_document: ") String documentPrefix,
+            @DefaultValue("search_query: ") String queryPrefix,
+            @DefaultValue("16") int batchSize) {
     }
 }

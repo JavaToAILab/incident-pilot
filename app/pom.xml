@@ -7,7 +7,7 @@
     <parent>
         <groupId>io.github.javatoailab</groupId>
         <artifactId>incident-pilot</artifactId>
-        <version>0.9.0</version>
+        <version>0.11.0</version>
     </parent>
 
     <artifactId>app</artifactId>
@@ -17,6 +17,8 @@
     <properties>
         <spring-boot.version>4.2.0</spring-boot.version>
         <spring-ai.version>2.1.0</spring-ai.version>
+        <!-- A property, not a fixed value in the plugin, so -Dexec.mainClass=... on the command line wins. -->
+        <exec.mainClass>io.github.javatoailab.incidentpilot.app.StormReport</exec.mainClass>
     </properties>
 
     <dependencyManagement>
@@ -43,6 +45,12 @@
         <dependency>
             <groupId>io.github.javatoailab</groupId>
             <artifactId>structured-output</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>io.github.javatoailab</groupId>
+            <artifactId>runbooks</artifactId>
             <version>${project.version}</version>
         </dependency>
 
@@ -94,7 +102,7 @@
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
                 <configuration>
-                    <mainClass>io.github.javatoailab.incidentpilot.app.StormReport</mainClass>
+                    <mainClass>${exec.mainClass}</mainClass>
                     <classpathScope>test</classpathScope>
                 </configuration>
             </plugin>

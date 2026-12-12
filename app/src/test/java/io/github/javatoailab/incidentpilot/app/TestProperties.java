@@ -15,7 +15,8 @@ final class TestProperties {
                 new PilotProperties.Logs(maxLines, maxAge),
                 new PilotProperties.Coalesce(coalesce, window, settle),
                 new PilotProperties.Summaries(maxConcurrent, queueCapacity, "incident-summary", true),
-                new PilotProperties.Model(8192, 1024));
+                new PilotProperties.Model(8192, 1024),
+                new PilotProperties.Runbooks(false, RunbookSearch.Mode.KEYWORD, "", "", "", 16));
     }
 
     static PilotProperties defaults() {
