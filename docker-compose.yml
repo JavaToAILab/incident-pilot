@@ -1,4 +1,5 @@
-# A single-node Kafka (KRaft mode, no ZooKeeper) for running IncidentPilot locally.
+# A single-node Kafka (KRaft mode, no ZooKeeper) for running IncidentPilot locally, and PostgreSQL
+# with pgvector for Article 12's vector-store comparison.
 #   docker compose up -d
 #   mvn -q -pl app spring-boot:run
 # No Docker? `mvn -q -pl app exec:java -Dexec.mainClass=io.github.javatoailab.incidentpilot.app.LocalKafka`
@@ -20,3 +21,17 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+
+  # PostgreSQL 18 with pgvector 0.8.7. JDBC URL:
+  #   jdbc:postgresql://localhost:5432/pilot?user=postgres&password=pilot
+  pgvector:
+    image: pgvector/pgvector:0.8.7-pg18
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: pilot
+      POSTGRES_PASSWORD: pilot
+    # HNSW builds want maintenance_work_mem (the 64 MB default spills a 100k-vector build to disk), and the
+    # benchmark wants shared_buffers bigger than a table plus its index, or it measures the disk.
+    command: ["postgres", "-c", "maintenance_work_mem=1GB", "-c", "shared_buffers=2GB"]
+    shm_size: 3g

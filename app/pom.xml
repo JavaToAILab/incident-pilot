@@ -7,7 +7,7 @@
     <parent>
         <groupId>io.github.javatoailab</groupId>
         <artifactId>incident-pilot</artifactId>
-        <version>0.11.0</version>
+        <version>0.12.0</version>
     </parent>
 
     <artifactId>app</artifactId>
@@ -68,6 +68,13 @@
             <artifactId>spring-ai-starter-model-ollama</artifactId>
         </dependency>
 
+        <!-- Article 12's stores, used only by RunbookStoreReport until a later article wires one in. -->
+        <dependency>
+            <groupId>io.github.javatoailab</groupId>
+            <artifactId>vectorstore</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>

@@ -29,7 +29,7 @@ Each build article ends with a git tag. Check out the tag to get exactly the cod
 ```bash
 git clone https://github.com/JavaToAILab/incident-pilot.git
 cd incident-pilot
-git checkout article-11
+git checkout article-12
 ```
 
 | Tag | Article | What it adds |
@@ -41,7 +41,8 @@ git checkout article-11
 | [`article-08`](https://github.com/JavaToAILab/incident-pilot/tree/article-08) | [Spring AI vs LangChain4j: Choosing IncidentPilot's Framework](https://medium.com/@abhinav.neo/spring-ai-vs-langchain4j-choosing-incidentpilots-framework-c477c928609d) | No new module. [`spikes/`](spikes): the same call built with both frameworks, with tests that record what each sends to Ollama; [ADR 0001](docs/adr/0001-ai-framework.md): Spring AI, at the edges only |
 | [`article-09`](https://github.com/JavaToAILab/incident-pilot/tree/article-09) | [Real Time: Streaming Alerts In and Answers Out](https://medium.com/@abhinav.neo/real-time-streaming-alerts-in-and-answers-out-f553ae3f0d83) | `app`: the first runnable IncidentPilot. Alerts and logs in from Kafka, repeated alerts folded into one incident, a bounded pool of model calls, and summaries out to a live dashboard over server-sent events |
 | [`article-11`](https://github.com/JavaToAILab/incident-pilot/tree/article-11) | [Embeddings Explained as Database Indexing](https://medium.com/@abhinav.neo/embeddings-explained-as-database-indexing-a3488d7b66d8) | `runbooks`: 20 runbooks split into sections and indexed two ways, by keyword (BM25) and by embedding, with a saved index that refuses to load under a different model or prefixes, and an evaluation of 31 labelled queries. `app`: a Spring AI embedding adapter and `GET /runbooks/search` |
-| … | | The rest of the roadmap: vector databases, RAG over runbooks, tools, MCP, agents, evals, observability |
+| [`article-12`](https://github.com/JavaToAILab/incident-pilot/tree/article-12) | Vector Databases for Java Teams: pgvector and the Alternatives | `vectorstore`: one `VectorStore` interface with three implementations (an exact scan, PostgreSQL with pgvector, Lucene's HNSW in process), a benchmark of recall, latency, size and filtered search on 100,000 vectors, and a check that all three give the same answers on the real runbooks. pgvector added to `docker-compose.yml` |
+| … | | The rest of the roadmap: RAG over runbooks, tools, MCP, agents, evals, observability |
 
 Future tags are planned, not yet published. This table is updated as each article goes live.
 
@@ -54,6 +55,7 @@ Future tags are planned, not yet published. This table is updated as each articl
 | `prompt-contracts` | Article 6 | Prompt templates as versioned contracts: declared variables checked at load and render time, released versions locked by SHA-256, and a ref such as `incident-summary@v2#edd77dee` on every request |
 | `structured-output` | Article 7 | A JSON contract generated from a Java record (schema out, strict parser in), checks against the input (quoted evidence must really be in the logs), one repair call, and a sealed outcome type: accepted, rejected or unavailable |
 | `runbooks` | Article 11 | Runbooks as Markdown, chunked by section; an `Embedder` interface and an `EmbeddingSpace` (model, dimensions, prefixes) that every saved index is checked against; exact cosine search, BM25 keyword search, a hybrid of the two, and a retrieval evaluation (hit@1, hit@3, MRR) |
+| `vectorstore` | Article 12 | Where embeddings live: an exact scan, `PgVectorStore` (HNSW, IVFFlat or none; filters as SQL; iterative scans; the embedding space recorded in the database and checked on open) and `LuceneHnswStore`; `StoreSearcher` puts any of them behind Article 11's retrieval evaluation |
 | `app` | Article 9 | The Spring Boot application. Kafka listeners that never wait for the model, a per-service window of recent log lines, alert coalescing, a model-call bulkhead, the Spring AI adapter behind `LlmClient` (ADR 0001), and `GET /incidents/stream` for server-sent events |
 
 ## Decisions
@@ -126,5 +128,18 @@ curl "http://localhost:8080/runbooks/search?q=No+space+left+on+device&k=3"
 ```
 
 The application builds the runbook index in the background after it starts and saves it to `incident-pilot.runbooks.index-file`. On the next start the saved index is reused if its model, dimensions, prefixes and runbooks still match; otherwise it is rebuilt.
+
+### Vector stores (Article 12)
+
+```bash
+docker compose up -d pgvector              # PostgreSQL 18 with pgvector 0.8.7 on localhost:5432
+export PGVECTOR_URL="jdbc:postgresql://localhost:5432/pilot?user=postgres&password=pilot"
+mvn -q install -DskipTests
+MAVEN_OPTS="-Xmx3g --add-modules jdk.incubator.vector" mvn -q -pl vectorstore exec:java -Drows=100000
+mvn -q -pl app exec:java -Dexec.mainClass=io.github.javatoailab.incidentpilot.app.RunbookStoreReport
+mvn -q -pl vectorstore test                # the pgvector tests run only when PGVECTOR_URL is set
+```
+
+The benchmark loads the same vectors into every store and reports recall against the exact scan, latency, build time, size, and what happens with a `WHERE service = ...` filter. `--add-modules jdk.incubator.vector` lets Lucene use SIMD instructions; without it Lucene falls back to plain Java loops and says so in a warning.
 
 Part of [JavaToAILab](https://github.com/JavaToAILab). Questions, corrections and "you got this wrong" are welcome as issues.
